@@ -30,7 +30,7 @@ She can also do small, safe things for you: set reminders, save notes, open a we
 - 🎙 **Hands-free voice loop** — voice-activity detection with a pre-roll buffer, so the start of your sentence isn't clipped.
 - ⚡ **Streaming responses** — the reply is split into sentences as the model writes them; each sentence is synthesized and played immediately. The console prints first-audio and total latency for every turn.
 - 🗣 **Local voice cloning** — Chatterbox Turbo TTS uses a short reference WAV to give MIA a consistent voice.
-- 🧠 **Long-term memory** — a separate local model extracts durable facts from each session and merges them into `memory.json`.
+- 🧠 **Grounded long-term memory** — a local model extracts durable facts, and every fact must include evidence that really appeared in a user message before it is stored in `memory.json`.
 - 🛠 **Skills, not just chat** — reminders, notes, timers, web/app launching, search and time/date, all matched with safe regex rules.
 - 🧍 **3D VRM avatar** — Three.js + three-vrm renders a live avatar with seven emotions, lip sync, blinking, breathing and idle head motion. Bring your own VRM (see [assets/README.md](assets/README.md)).
 - 🧩 **Cross-platform** — Windows, macOS and Linux; typed mode works even without a microphone.
@@ -50,8 +50,9 @@ flowchart LR
     G --> H[Audio playback]
     G --> I[RMS envelope]
     I --> J[Three.js VRM avatar<br/>mouth + emotion]
-    E --> K[Fact extraction]
+    E --> K[Grounded fact extraction<br/>evidence validation]
     K --> L[(memory.json)]
+    L --> M[Lexical memory retrieval]
 ```
 
 ### Latency-by-design
@@ -177,6 +178,22 @@ This project was built as a first end-to-end AI application, and it touches seve
 - **Function calling without an API:** deterministic regex skills with strict allow-lists.
 - **Browser–Python bridge:** a tiny local HTTP state endpoint driving a WebGL/VRM avatar.
 - **Cross-platform audio handling** (winsound on Windows, sounddevice elsewhere).
+
+- **Evidence-checked memory:** facts are rejected unless their evidence appears in a user message; retrieval is currently lexical, not semantic.
+
+---
+
+## ✅ Testing
+
+The memory engine comes with standard-library unit tests — no extra test dependency:
+
+```bash
+python -m unittest test_upgrade -v
+```
+
+They cover grounded facts, rejection of assistant-only claims, malformed JSON, case-insensitive evidence, merging and lexical retrieval. Running from a different folder works because the examples and config resolve paths relative to the project root.
+
+Upgrading an older installation? See [docs/UPGRADING.md](docs/UPGRADING.md).
 
 ---
 

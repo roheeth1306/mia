@@ -17,6 +17,9 @@ notes.json
 reply_*.wav
 examples/sample_output.wav
 
+# Local scratch note kept from the upgrade package
+UPGRADE.txt
+
 # OS / editor files
 .DS_Store
 Thumbs.db

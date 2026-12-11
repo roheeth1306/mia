@@ -4,25 +4,35 @@ import re
 from datetime import date
 
 def validate(raw, messages):
-    try:
-        data = json.loads(raw)
-    except (ValueError, TypeError):
-        return []
+    """Keep only facts whose evidence really appears in a user message."""
+    if isinstance(raw, (list, dict)):
+        data = raw
+    else:
+        text = str(raw or "").strip()
+        # Models sometimes wrap JSON in markdown fences.
+        text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text, flags=re.IGNORECASE)
+        try:
+            data = json.loads(text)
+        except (ValueError, TypeError):
+            return []
     if not isinstance(data, list):
         return []
-    sources = [m['content'] for m in messages if m['role'] == 'user']
+    sources = [str(m.get("content", "")) for m in messages if m.get("role") == "user"]
+    lower_sources = [s.lower() for s in sources]
     facts = []
     for item in data:
         if not isinstance(item, dict):
             continue
-        fact, evidence = item.get('fact'), item.get('evidence')
+        fact, evidence = item.get("fact"), item.get("evidence")
         if not isinstance(fact, str) or not isinstance(evidence, str):
             continue
-        if not evidence.strip() or not any(evidence in s for s in sources):
+        needle = " ".join(evidence.split()).lower()
+        if not needle or not any(needle in source for source in lower_sources):
             continue
-        if not 3 <= len(fact.strip()) <= 240 or fact.strip().lower() == 'none':
+        fact = " ".join(fact.split())
+        if not 3 <= len(fact) <= 240 or fact.lower() == "none":
             continue
-        facts.append(fact.strip())
+        facts.append(fact)
     return facts
 
 def merge(old, new, limit=100):

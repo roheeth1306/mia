@@ -314,11 +314,14 @@ def speak_streaming(messages):
             text_q.put(rest)
     finally:
         text_q.put(None)
-        synthesis.join()
-        playback.join()
+        # Never block forever if a model hangs; these are daemon threads.
+        synthesis.join(timeout=60)
+        playback.join(timeout=60)
+        if synthesis.is_alive() or playback.is_alive():
+            print("(voice workers are still finishing in the background)")
 
     total = time.monotonic() - started_at
-    first = first_sound["at"] if first_sound["at"] is not None else float("nan")
+    first = first_sound["at"] if first_sound["at"] is not None else 0.0
     return clean(raw), first, total
 
 
