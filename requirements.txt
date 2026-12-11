@@ -1,0 +1,16 @@
+# Core
+ollama>=0.6.0
+numpy>=1.26
+sounddevice>=0.5
+soundfile>=0.12
+
+# Local speech recognition
+faster-whisper>=1.0
+
+# Local speech synthesis
+chatterbox-tts>=0.1.7
+torch>=2.4
+torchaudio>=2.4
+
+# Tip: for GPU speech synthesis, install a CUDA build of PyTorch first:
+# https://pytorch.org/get-started/locally/

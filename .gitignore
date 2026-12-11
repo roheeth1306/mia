@@ -1,0 +1,21 @@
+# Environments and caches
+venv/
+.venv/
+__pycache__/
+*.pyc
+.env
+
+# Runtime state (created on first run)
+memory.json
+session.json
+reminders.json
+notes.json
+reply_*.wav
+examples/sample_output.wav
+
+# OS / editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log

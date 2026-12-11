@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mia</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #1b1b24; overflow: hidden; font-family: sans-serif; }
+  canvas { display: block; }
+  #msg { position: fixed; left: 12px; bottom: 12px; color: #aab; font-size: 13px; max-width: 90vw; }
+</style>
+</head>
+<body>
+<div id="msg">Loading Mia...</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.159.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.159.0/examples/jsm/",
+    "@pixiv/three-vrm": "https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@2.0.7/lib/three-vrm.module.js"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { VRMLoaderPlugin, VRMUtils } from "@pixiv/three-vrm";
+
+const msg = document.getElementById("msg");
+
+// ---------- scene ----------
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x1b1b24);
+
+const camera = new THREE.PerspectiveCamera(30, window.innerWidth / window.innerHeight, 0.1, 20);
+camera.position.set(0, 1.35, 2.4);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 1.25, 0);
+controls.update();
+
+scene.add(new THREE.AmbientLight(0xffffff, 0.5));
+const light = new THREE.DirectionalLight(0xffffff, Math.PI);
+light.position.set(1, 2, 2);
+scene.add(light);
+
+window.addEventListener("resize", () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+// ---------- emotions ----------
+// exp = VRM face expressions, tilt = head tilt, nod = head up/down (positive = looking down)
+const EMOTIONS = {
+  neutral:   { exp: {},                               tilt: 0,     nod: 0 },
+  happy:     { exp: { happy: 0.9 },                   tilt: 0.05,  nod: -0.03 },
+  shy:       { exp: { relaxed: 0.6, happy: 0.2 },     tilt: 0.10,  nod: 0.12 },
+  teasing:   { exp: { happy: 0.5, relaxed: 0.2 },     tilt: 0.14,  nod: -0.02 },
+  sad:       { exp: { sad: 0.9 },                     tilt: 0.05,  nod: 0.15 },
+  surprised: { exp: { surprised: 1.0 },               tilt: 0,     nod: -0.06 },
+  annoyed:   { exp: { angry: 0.45 },                  tilt: -0.06, nod: 0.02 }
+};
+
+let state = { emotion: "neutral", mouth: 0 };
+const cur = { happy: 0, sad: 0, angry: 0, surprised: 0, relaxed: 0 };
+let curTilt = 0, curNod = 0, mouthCur = 0;
+let blinkTimer = 2.5, blinkPhase = -1;
+
+// ---------- load Mia ----------
+let vrm = null;
+const loader = new GLTFLoader();
+loader.register((parser) => new VRMLoaderPlugin(parser));
+
+function dropArms() {
+  // VRM models load in a T-pose. Lower the arms, and flip the direction if it goes the wrong way.
+  const h = vrm.humanoid;
+  const arms = [["leftUpperArm", "leftHand", -1], ["rightUpperArm", "rightHand", 1]];
+  for (const [armName, handName, sign] of arms) {
+    const arm = h.getNormalizedBoneNode(armName);
+    const hand = h.getNormalizedBoneNode(handName);
+    if (!arm || !hand) continue;
+    for (const s of [sign, -sign]) {
+      arm.rotation.z = s * 1.2;
+      vrm.scene.updateMatrixWorld(true);
+      const a = new THREE.Vector3();
+      const b = new THREE.Vector3();
+      arm.getWorldPosition(a);
+      hand.getWorldPosition(b);
+      if (b.y < a.y - 0.1) break;
+      arm.rotation.z = 0;
+    }
+  }
+}
+
+loader.load(
+  "/mia.vrm",
+  (gltf) => {
+    vrm = gltf.userData.vrm;
+    VRMUtils.rotateVRM0(vrm);
+    scene.add(vrm.scene);
+    dropArms();
+    msg.textContent = "";
+    console.log("Mia loaded", vrm);
+  },
+  undefined,
+  (err) => {
+    msg.textContent = "Could not load mia.vrm. Check assets/mia.vrm next to chat.py.";
+    console.error(err);
+  }
+);
+
+// ---------- ask Python what Mia feels, 25 times a second ----------
+async function poll() {
+  try {
+    const r = await fetch("/state", { cache: "no-store" });
+    state = await r.json();
+  } catch (e) { /* Python not running yet */ }
+  setTimeout(poll, 40);
+}
+poll();
+
+// ---------- animation ----------
+const clock = new THREE.Clock();
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const t = clock.elapsedTime;
+
+  if (vrm) {
+    const em = EMOTIONS[state.emotion] || EMOTIONS.neutral;
+    const ease = Math.min(1, dt * 6);
+
+    for (const k of Object.keys(cur)) {
+      cur[k] += ((em.exp[k] || 0) - cur[k]) * ease;
+      vrm.expressionManager.setValue(k, cur[k]);
+    }
+    curTilt += (em.tilt - curTilt) * ease;
+    curNod += (em.nod - curNod) * ease;
+
+    // mouth follows the loudness of her voice
+    mouthCur += (state.mouth - mouthCur) * Math.min(1, dt * 20);
+    vrm.expressionManager.setValue("aa", Math.min(1, mouthCur) * 0.9);
+
+    // blinking
+    blinkTimer -= dt;
+    if (blinkTimer <= 0 && blinkPhase < 0) { blinkPhase = 0; }
+    if (blinkPhase >= 0) {
+      blinkPhase += dt / 0.16;
+      const v = blinkPhase < 0.5 ? blinkPhase * 2 : (1 - blinkPhase) * 2;
+      vrm.expressionManager.setValue("blink", Math.max(0, Math.min(1, v)));
+      if (blinkPhase >= 1) {
+        blinkPhase = -1;
+        blinkTimer = 2 + Math.random() * 3.5;
+        vrm.expressionManager.setValue("blink", 0);
+      }
+    }
+
+    // small idle movements: breathing and a gentle head sway
+    const head = vrm.humanoid.getNormalizedBoneNode("head");
+    const chest = vrm.humanoid.getNormalizedBoneNode("chest") || vrm.humanoid.getNormalizedBoneNode("spine");
+    if (head) {
+      head.rotation.z = curTilt + Math.sin(t * 0.7) * 0.01;
+      head.rotation.x = curNod + Math.sin(t * 0.9) * 0.015 + mouthCur * 0.03;
+      head.rotation.y = Math.sin(t * 0.4) * 0.05;
+    }
+    if (chest) chest.rotation.x = Math.sin(t * 1.6) * 0.012;
+
+    vrm.expressionManager.update();
+    vrm.update(dt);
+  }
+
+  controls.update();
+  renderer.render(scene, camera);
+}
+animate();
+</script>
+</body>
+</html>
