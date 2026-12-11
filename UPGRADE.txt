@@ -1,0 +1,7 @@
+MIA incremental upgrade
+1. Copy your existing MIA folder as a backup. Keep assets, venv and avatar.html.
+2. Copy chat.py, avatar.py, config.py, memory_engine.py and test_upgrade.py from this ZIP into the project root, replacing matching files. tasks.py is not changed and need not be replaced.
+3. Rename memory.json to memory.old.json and session.json to session.old.json if present; old memories are unreliable. Do not delete your backup.
+4. Activate your existing venv. Run ollama list. Set the exact installed Hermes model tag using PowerShell: $env:MIA_MODEL = 'hermes3:8b' (replace with actual tag).
+5. Run python -m unittest test_upgrade -v, then python chat.py --text, then python chat.py for voice.
+6. Check whether audio finishes before listening, avatar loads, and memory survives restart. The browser still needs CDN access. No semantic embeddings or LLM tool calling added yet. Memory retrieval uses word overlap; evidence checks do not prove factual entailment. First audio timing starts at LLM request, not end of user speech. Runtime not verified on target hardware.

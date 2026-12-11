@@ -6,6 +6,7 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import numpy as np
+import config
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 
@@ -28,7 +29,9 @@ class Handler(BaseHTTPRequestHandler):
             ctype = "application/json"
         elif path in FILES:
             name, ctype = FILES[path]
-            full = os.path.join(BASE, name)
+            full = str(config.AVATAR_FILE) if path == "/mia.vrm" else os.path.join(BASE, name)
+            if path == "/mia.vrm" and not os.path.exists(full):
+                full = os.path.join(BASE, name)
             if not os.path.exists(full):
                 self.send_error(404, name + " not found in " + BASE)
                 return
@@ -64,12 +67,13 @@ def start(open_browser=True, ports=None):
         if open_browser:
             webbrowser.open(url)
         return url
-    print("Could not start the avatar server (ports 8000-8005 are busy).")
+    print("Could not start the avatar server (ports 8010-8015 are busy).")
     return None
 
 
 def set_emotion(name):
-    STATE["emotion"] = str(name).strip().lower()
+    name = str(name).strip().lower()
+    STATE["emotion"] = name if name in {"happy", "shy", "teasing", "sad", "surprised", "annoyed", "neutral"} else "neutral"
 
 
 def set_mouth(value):
@@ -90,9 +94,9 @@ def envelope(samples, sr, step=0.04):
 
 def feed_mouth(env, stop_event, step=0.04):
     """Move the mouth in time with the audio while it plays."""
-    start = time.time()
+    start = time.monotonic()
     while not stop_event.is_set():
-        i = int((time.time() - start) / step)
+        i = int((time.monotonic() - start) / step)
         if i >= len(env):
             break
         set_mouth(env[i])

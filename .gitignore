@@ -5,6 +5,10 @@ __pycache__/
 *.pyc
 .env
 
+# Local-only avatar model (not redistributable — see assets/README.md)
+assets/mia.vrm
+assets/*.vrm
+
 # Runtime state (created on first run)
 memory.json
 session.json

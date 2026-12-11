@@ -32,7 +32,7 @@ She can also do small, safe things for you: set reminders, save notes, open a we
 - 🗣 **Local voice cloning** — Chatterbox Turbo TTS uses a short reference WAV to give MIA a consistent voice.
 - 🧠 **Long-term memory** — a separate local model extracts durable facts from each session and merges them into `memory.json`.
 - 🛠 **Skills, not just chat** — reminders, notes, timers, web/app launching, search and time/date, all matched with safe regex rules.
-- 🧍 **3D VRM avatar** — Three.js + three-vrm renders a live avatar with seven emotions, lip sync, blinking, breathing and idle head motion.
+- 🧍 **3D VRM avatar** — Three.js + three-vrm renders a live avatar with seven emotions, lip sync, blinking, breathing and idle head motion. Bring your own VRM (see [assets/README.md](assets/README.md)).
 - 🧩 **Cross-platform** — Windows, macOS and Linux; typed mode works even without a microphone.
 
 ---
@@ -81,7 +81,7 @@ chmod +x start_mia.sh
 ./start_mia.sh
 ```
 
-Both create a virtual environment, install `requirements.txt` and launch MIA. The 3D avatar opens automatically at `http://localhost:8010`.
+Both create a virtual environment, install `requirements.txt` and launch MIA. If you place your own VRM at `assets/mia.vrm`, the 3D avatar opens at `http://localhost:8010`. Without a VRM file, MIA still works in voice/text mode — just use `--no-avatar`.
 
 ### 3 · Talk to her
 
@@ -127,6 +127,8 @@ All defaults live in `config.py`; every one can be overridden with an environmen
 | `MIA_AVATAR` | `1` | Set to `0` to disable the 3D body |
 | `MIA_HANDS_FREE` | `1` | Set to `0` for push-to-talk |
 
+Avatar path: `AVATAR_FILE` in `config.py` (default `assets/mia.vrm` — supply your own).
+
 Persona tone, emotion tags and few-shot examples are in `chat.py` (`SYSTEM_TEMPLATE` / `seed_history()`).
 
 ---
@@ -140,8 +142,9 @@ avatar.py          Local HTTP server + mouth-envelope helpers
 avatar.html        Three.js / three-vrm avatar scene
 config.py          All settings and environment overrides
 assets/
-  mia.vrm          3D avatar model
+  README.md        How to supply your own VRM and voice sample
   voice.wav        Reference voice for cloning
+  mia.vrm          Your own VRM goes here (not included in the repo)
 examples/
   test_mic.py      Check microphone + speech-to-text
   test_voice.py    Check the local voice model
@@ -160,7 +163,7 @@ Runtime files (`memory.json`, `session.json`, `reminders.json`, `notes.json`) ar
 - All inference and speech processing happen locally. Ollama is contacted at `127.0.0.1`.
 - The avatar server binds to `127.0.0.1` and only serves the page, the VRM file and a small JSON state endpoint.
 - Memory stores short facts, not raw conversations. Private topics such as health and money are explicitly excluded in the extraction prompt.
-- The reference voice and avatar in `assets/` are sample assets — replace them with your own if you don't have the rights to redistribute them.
+- The avatar model used during development is **not** in this repo because its VRM license forbids redistribution. See [assets/README.md](assets/README.md) before adding one.
 
 ---
 
@@ -184,6 +187,15 @@ This project was built as a first end-to-end AI application, and it touches seve
 - [ ] Calendar integration for reminders
 - [ ] Multiple avatar outfits / scenes
 - [ ] Web UI for browsing memories and notes
+
+---
+
+## 🙏 Credits & asset licenses
+
+- The original 3D avatar used while building MIA was created by **mahi** under the [VRM License 1.0](https://vrm.dev/licenses/1.0/). That license declares `allowRedistribution: false` and `avatarPermission: onlyAuthor`, so the model file is **not distributed here**. Credit the author if you use it with permission, and use your own VRM otherwise.
+- `assets/voice.wav` is a local voice-cloning reference generated from an ElevenLabs premade/stock voice (ID `tgkNj6krX4qIUNYOcEVg`). Verify your ElevenLabs plan and voice license permit redistribution; if in doubt, replace it with your own recording. See [assets/README.md](assets/README.md).
+
+The source code in this repository is MIT licensed. Asset licenses are separate.
 
 ---
 
